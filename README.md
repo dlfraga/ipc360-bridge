@@ -89,7 +89,7 @@ A LAN scan will not discover the bridge. Type the host and port. `GetStreamUri` 
 
 The operator supplies the account email, the camera device id, and the password. This repository does not contain them.
 
-On Linux, set `IPC360_EMAIL`, `IPC360_DEVICE_ID`, and `IPC360_PASSWORD`. `--email` and `--device-id` override the email and the device id for one run. Linux keeps using those environment variables.
+On Linux, set `IPC360_EMAIL`, `IPC360_DEVICE_ID`, and `IPC360_PASSWORD`. `--email` and `--device-id` override the email and the device id for one run.
 
 On Windows, the installer writes `windows\ipc360.ini`:
 

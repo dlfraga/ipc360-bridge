@@ -471,9 +471,24 @@ function Read-LegacyAccount {
     $email = (Read-LegacyAccountValue -Path $script:LegacyEmailFile -Label "email file").Trim()
     $deviceId = (Read-LegacyAccountValue -Path $script:LegacyDeviceFile -Label "device id file").Trim()
     $password = Read-LegacyAccountValue -Path $script:LegacyPasswordFile -Label "password file"
-    Assert-AccountEmail $email
-    Assert-AccountDeviceId $deviceId
-    Assert-AccountPassword $password
+    try {
+        Assert-AccountEmail $email
+    }
+    catch {
+        throw "The email file is empty or not an email address."
+    }
+    try {
+        Assert-AccountDeviceId $deviceId
+    }
+    catch {
+        throw "The device id file must contain a positive 32-bit integer."
+    }
+    try {
+        Assert-AccountPassword $password
+    }
+    catch {
+        throw "The password file is empty."
+    }
     Assert-SingleLineValue -Value $email -Label "email"
     Assert-SingleLineValue -Value $deviceId -Label "device id"
     Assert-SingleLineValue -Value $password -Label "password"
@@ -667,21 +682,36 @@ function Update-IpcAccount {
                 if ($null -eq $fields.Email) {
                     throw "The account file is missing email. Run the installer again with -ResetAccount."
                 }
-                Assert-AccountEmail $fields.Email
+                try {
+                    Assert-AccountEmail $fields.Email
+                }
+                catch {
+                    throw "The account file email is empty or not an email address. Run the installer again with -ResetAccount."
+                }
                 $email = $fields.Email
             }
             if (-not $ResetDeviceField) {
                 if ($null -eq $fields.DeviceId) {
                     throw "The account file is missing device_id. Run the installer again with -ResetAccount."
                 }
-                Assert-AccountDeviceId $fields.DeviceId
+                try {
+                    Assert-AccountDeviceId $fields.DeviceId
+                }
+                catch {
+                    throw "The account file device_id must be a positive 32-bit integer. Run the installer again with -ResetAccount."
+                }
                 $deviceId = $fields.DeviceId
             }
             if (-not $ResetPasswordField) {
                 if ($null -eq $fields.Password) {
                     throw "The account file is missing password. Run the installer again with -ResetAccount."
                 }
-                Assert-AccountPassword $fields.Password
+                try {
+                    Assert-AccountPassword $fields.Password
+                }
+                catch {
+                    throw "The account file password is empty. Run the installer again with -ResetAccount."
+                }
                 $password = $fields.Password
             }
         }
