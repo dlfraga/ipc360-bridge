@@ -41,12 +41,6 @@ powershell -ExecutionPolicy Bypass -File .\windows\install.ps1 -ResetAccount
 
 The installer downloads MediaMTX, ffmpeg, and NSSM, then registers the service `IPC360Bridge`. The service starts at boot, after the network is up, and restarts if the bridge stops. One process publishes `lens0`, `lens1`, and `lens2` together. It also opens inbound TCP 8554. The RTSP URLs have no username or password, so other machines on the LAN can open them.
 
-After replacing `pw_bridge.py`, `mediamtx.yml`, or `windows\service_runner.py`, restart the service from an Administrator PowerShell:
-
-```text
-Restart-Service IPC360Bridge
-```
-
 Logs are in `windows\logs\`:
 
 | File | Contents |
