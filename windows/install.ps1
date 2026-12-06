@@ -411,12 +411,13 @@ function Read-AccountIniFields {
         }
     }
     # One object. The comma keeps PowerShell from unrolling the hashtable.
-    return ,@{
+    $result = @{
         Found = $found
         Email = $email
         DeviceId = $deviceId
         Password = $password
     }
+    return ,$result
 }
 
 function Assert-AccountEmail {
@@ -492,11 +493,12 @@ function Read-LegacyAccount {
     Assert-SingleLineValue -Value $email -Label "email"
     Assert-SingleLineValue -Value $deviceId -Label "device id"
     Assert-SingleLineValue -Value $password -Label "password"
-    return ,@{
+    $result = @{
         Email = $email
         DeviceId = $deviceId
         Password = $password
     }
+    return ,$result
 }
 
 function Show-LeftoverAccountText {
