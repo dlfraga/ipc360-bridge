@@ -102,7 +102,7 @@ The same process can run on Linux. Install MediaMTX and ffmpeg, start MediaMTX w
 
 ## Stream
 
-The bridge logs in through the IPC360 cloud, takes the relay address for that session, and receives three H.264 lenses in one UDP flow. Keyframes are split by the SEI lens id, and other frames stay with the lens whose H.264 `frame_num` they continue. Full HD requires the session setup packet `0x4fb2`, which the bridge sends before it asks for video.
+The bridge logs in through the IPC360 cloud, takes the relay address for that session, and receives three H.264 lenses in one UDP flow. Keyframes are split by the SEI lens id, and other frames stay with the lens whose H.264 `frame_num` they continue. Full HD requires `0x4fb2` three times before play. A later play, including after the relay goes quiet, sends those three packets again before `0x4f5d`.
 
 ## Demux a capture
 

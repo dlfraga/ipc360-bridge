@@ -351,10 +351,11 @@ def be_port(port):
 
 
 def ignore_udp_connreset(sock):
-    """Windows reports ICMP unreachable as WinError 10054 and drops a datagram.
+    """Windows reports ICMP unreachable as WinError 10053 or 10054.
 
     socket.ioctl rejects SIO_UDP_CONNRESET, so this calls WSAIoctl directly.
-    A failure here must not stop the bridge.
+    A failure here must not stop the bridge. The read loop also ignores the
+    error, because exiting kills ffmpeg and Blue Iris then gets 404.
     """
     if os.name != "nt":
         return
@@ -377,8 +378,28 @@ def ignore_udp_connreset(sock):
             ctypes.c_void_p,
         ]
         ioctl.restype = ctypes.c_int
-        ioctl(sock.fileno(), 0x9800000C, ctypes.byref(flag), ctypes.sizeof(flag), None, 0, ctypes.byref(returned), None, None)
+        failed = ioctl(
+            sock.fileno(),
+            0x9800000C,
+            ctypes.byref(flag),
+            ctypes.sizeof(flag),
+            None,
+            0,
+            ctypes.byref(returned),
+            None,
+            None,
+        )
+        if failed:
+            log(f"udp connreset ioctl failed ({ctypes.get_last_error()})")
     except Exception:
+        return
+
+
+def clear_udp_error(sock):
+    """Drop one queued ICMP error so the next select() can block again."""
+    try:
+        sock.recvfrom(65535)
+    except OSError:
         return
 
 
@@ -1595,7 +1616,7 @@ def run(email, password, device_id, seconds, outputs, subscribe, ptz_host, ptz_p
                 ptz_port,
                 publishers,
             )
-        except RelayDropped as exc:
+        except (RelayDropped, OSError) as exc:
             if seconds > 0:
                 raise
             if publishers is not None:
@@ -1756,6 +1777,17 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
         channel = relay_channel
     log(f"relay {relay_ip}:{relay_port} channel {channel}")
 
+    udp_fault_logged = False
+
+    def note_udp_fault(exc):
+        """Keep reading after WinError 10053/10054. Exiting drops the RTSP publisher."""
+        nonlocal udp_fault_logged
+        clear_udp_error(udp)
+        if udp_fault_logged:
+            return
+        udp_fault_logged = True
+        log(f"udp socket error: {exc}")
+
     def udp_hello():
         punch = pack_msg(CMD_UDP_PUNCH, client_token, struct.pack("<III", device_id, user_id, 0))
         sub = pack_msg(
@@ -1763,9 +1795,12 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
             client_token,
             struct.pack("<IIIIII", user_id, 0, channel, 0, 0x00010001, device_id),
         )
-        udp.sendto(punch, (relay_ip, relay_port))
-        udp.sendto(punch, (relay_ip, relay_port))
-        udp.sendto(sub, (relay_ip, relay_port))
+        try:
+            udp.sendto(punch, (relay_ip, relay_port))
+            udp.sendto(punch, (relay_ip, relay_port))
+            udp.sendto(sub, (relay_ip, relay_port))
+        except OSError as exc:
+            note_udp_fault(exc)
 
     def play(which):
         inner = struct.pack("<IIIIIII", CMD_PLAY, device_id, user_id, 2, which, 0, 0)
@@ -1801,7 +1836,12 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             wait = min(0.25, max(0.0, end - time.monotonic()))
-            readable, _, _ = select.select([udp], [], [], wait)
+            try:
+                readable, _, _ = select.select([udp], [], [], wait)
+            except OSError as exc:
+                note_udp_fault(exc)
+                time.sleep(0.05)
+                continue
             if not readable:
                 continue
             while True:
@@ -1812,7 +1852,11 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
                 cmd = take_udp(data)
                 if cmd is not None:
                     cmds.add(cmd)
-                more, _, _ = select.select([udp], [], [], 0)
+                try:
+                    more, _, _ = select.select([udp], [], [], 0)
+                except OSError as exc:
+                    note_udp_fault(exc)
+                    break
                 if not more:
                     break
         return cmds
@@ -1831,17 +1875,27 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
     else:
         log("relay did not answer the punch")
     udp_hello()
-    for which in subscribe:
-        play(which)
-    log("play sent for fields " + ", ".join(str(v) for v in subscribe))
+    stalled = False
+    stall_reason = None
+    try:
+        for which in subscribe:
+            play(which)
+    except OSError as exc:
+        log(f"socket error: {exc}")
+        stalled = True
+        stall_reason = str(exc)
+    else:
+        log("play sent for fields " + ", ".join(str(v) for v in subscribe))
 
     started = time.monotonic()
     if seconds <= 0:
         deadline = float("inf")
-        log("reading video until stopped")
+        if not stalled:
+            log("reading video until stopped")
     else:
         deadline = started + seconds
-        log(f"reading video for {seconds:.0f}s")
+        if not stalled:
+            log(f"reading video for {seconds:.0f}s")
     last_hello = time.monotonic()
     last_play = time.monotonic()
     last_udp_ping = time.monotonic()
@@ -1849,8 +1903,7 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
     last_media = time.monotonic()
     media_pkts = 0
     replayed_stall = False
-    stalled = False
-    while time.monotonic() < deadline:
+    while not stalled and time.monotonic() < deadline:
         if publishers is not None:
             dead = publishers.dead()
             if dead:
@@ -1862,8 +1915,14 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
             replayed_stall = False
         silent = now - last_media
         if video_seen and silent > 5.0 and not replayed_stall:
-            udp_hello()
-            play_again()
+            try:
+                udp_hello()
+                play_again()
+            except OSError as exc:
+                log(f"socket error: {exc}")
+                stalled = True
+                stall_reason = str(exc)
+                break
             replayed_stall = True
             log("relay silent, play sent again")
         limit = RELAY_SILENCE if video_seen else RELAY_FIRST_VIDEO
@@ -1875,7 +1934,13 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
             udp_hello()
             last_hello = now
         if now - last_play > 5.0 and asm.video_pkts == 0:
-            play_again()
+            try:
+                play_again()
+            except OSError as exc:
+                log(f"socket error: {exc}")
+                stalled = True
+                stall_reason = str(exc)
+                break
             last_play = now
             log("play sent again")
         if video_seen and now - last_udp_ping > 3.0:
@@ -1890,7 +1955,12 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
                 pass
             last_udp_ping = now
         wait = min(0.5, max(0.05, deadline - time.monotonic()))
-        readable, _, _ = select.select([udp], [], [], wait)
+        try:
+            readable, _, _ = select.select([udp], [], [], wait)
+        except OSError as exc:
+            note_udp_fault(exc)
+            time.sleep(0.05)
+            continue
         if not readable:
             continue
         while time.monotonic() < deadline:
@@ -1899,7 +1969,11 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
             except OSError:
                 break
             take_udp(data)
-            more, _, _ = select.select([udp], [], [], 0)
+            try:
+                more, _, _ = select.select([udp], [], [], 0)
+            except OSError as exc:
+                note_udp_fault(exc)
+                break
             if not more:
                 break
         if video_seen and now - last_report > 2.0:
@@ -1921,7 +1995,7 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
     )
     log(stream_summary(asm))
     if stalled:
-        raise RelayDropped(f"relay silent pkts={asm.video_pkts}")
+        raise RelayDropped(stall_reason or f"relay silent pkts={asm.video_pkts}")
     if asm.bytes == 0:
         raise RuntimeError("login worked but no H.264 arrived")
     return asm

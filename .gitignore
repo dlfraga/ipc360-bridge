@@ -4,6 +4,9 @@ windows/bin/
 # Service logs.
 windows/logs/
 
+# Local copies of those service logs. May include account ids.
+logs-from-test/
+
 # IPC360 account for the Windows service. Never commit.
 windows/ipc360.ini
 windows/ipc360-email.txt
