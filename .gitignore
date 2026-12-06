@@ -1,0 +1,28 @@
+# Downloaded by windows/install.ps1. Not part of the repo.
+windows/bin/
+
+# Service logs.
+windows/logs/
+
+# IPC360 account for the Windows service. Never commit.
+windows/ipc360.ini
+windows/ipc360-email.txt
+windows/ipc360-device.txt
+windows/ipc360-password.txt
+
+# Local packet captures and the app package. Stay on disk, never publish.
+private/
+
+# Captures and packages anywhere else in the tree.
+*.pcap
+*.pcapng
+*.apk
+*.xapk
+
+# Extracted elementary streams.
+*.h264
+streams/
+
+# Python bytecode.
+__pycache__/
+*.pyc

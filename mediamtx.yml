@@ -1,0 +1,32 @@
+# Local RTSP republish for the IPC360 bridge. No account data lives here.
+logLevel: warn
+logDestinations: [stdout]
+rtsp: true
+rtspAddress: :8554
+rtspTransports: [tcp, udp]
+# Keep a publisher that pauses to re-open the cloud relay. The default 10s
+# read timeout drops the path, and Blue Iris then gets 404.
+readTimeout: 45s
+writeTimeout: 45s
+rtmp: false
+hls: false
+webrtc: false
+srt: false
+api: false
+moq: false
+metrics: false
+pprof: false
+playback: false
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+      - action: read
+paths:
+  lens0:
+  lens1:
+  lens2:
+  all_others:
