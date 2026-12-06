@@ -457,6 +457,16 @@ def send_udsign(ctrl, token, device_id, user_id, handle):
     ctrl.send(0x4FB2, token, payload.ljust(236, b"\x00"))
 
 
+def send_udsign_before_play(ctrl, token, device_id, user_id, handle):
+    """Three 0x4fb2 packets, then the caller sends 0x4f5d.
+
+    The first play in a session already did this. A later play that skips
+    it leaves every lens on the low stream.
+    """
+    for _ in range(3):
+        send_udsign(ctrl, token, device_id, user_id, handle)
+
+
 def relay_request(device_id, channel, user_id, port, login_ip):
     """Command 0x4f4d the way the app sends it.
 
@@ -1762,6 +1772,11 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
         payload = struct.pack("<IIII", handle, device_id, user_id, len(inner) - 4) + inner
         ctrl.send(CMD_WRAP, client_token, payload)
 
+    def play_again():
+        send_udsign_before_play(ctrl, client_token, device_id, user_id, handle)
+        for which in subscribe:
+            play(which)
+
     asm = LensDemux(None, 0x00, outputs=outputs)
     video_seen = False
     seen_cmds = set()
@@ -1848,8 +1863,7 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
         silent = now - last_media
         if video_seen and silent > 5.0 and not replayed_stall:
             udp_hello()
-            for which in subscribe:
-                play(which)
+            play_again()
             replayed_stall = True
             log("relay silent, play sent again")
         limit = RELAY_SILENCE if video_seen else RELAY_FIRST_VIDEO
@@ -1861,8 +1875,7 @@ def _session(email, password, device_id, seconds, outputs, subscribe, ptz_host, 
             udp_hello()
             last_hello = now
         if now - last_play > 5.0 and asm.video_pkts == 0:
-            for which in subscribe:
-                play(which)
+            play_again()
             last_play = now
             log("play sent again")
         if video_seen and now - last_udp_ping > 3.0:

@@ -54,6 +54,7 @@ $ErrorActionPreference = "Stop"
 
 $script:ServiceName = "IPC360Bridge"
 $script:FirewallRule = "IPC360Bridge RTSP"
+$script:OnvifFirewallRule = "IPC360Bridge ONVIF"
 $script:WinDir = $PSScriptRoot
 $script:Root = Split-Path -Parent $script:WinDir
 $script:Bin = Join-Path $script:WinDir "bin"
@@ -69,6 +70,7 @@ $script:Netsh = Join-Path $env:SystemRoot "System32\netsh.exe"
 $script:Icacls = Join-Path $env:SystemRoot "System32\icacls.exe"
 $script:Nssm = Join-Path $script:Bin "nssm.exe"
 $script:FirewallCommand = 'netsh advfirewall firewall add rule name="IPC360Bridge RTSP" dir=in action=allow protocol=TCP localport=8554 profile=any'
+$script:OnvifFirewallCommand = 'netsh advfirewall firewall add rule name="IPC360Bridge ONVIF" dir=in action=allow protocol=TCP localport=8000 profile=any'
 
 $script:MediamtxUrl = "https://github.com/bluenviron/mediamtx/releases/download/v1.22.1/mediamtx_v1.22.1_windows_amd64.zip"
 $script:MediamtxSha = "6e089bab90e6bc95ac1493665935c27c6f0c317df085785f14ed704c366b80a2"
@@ -1014,6 +1016,18 @@ if ($LASTEXITCODE -ne 0) {
 else {
     Write-Host "Firewall rule added. Command:"
     Write-Host "  $($script:FirewallCommand)"
+}
+
+Write-Host "Opening inbound TCP 8000..."
+& $script:Netsh advfirewall firewall delete rule "name=$($script:OnvifFirewallRule)" | Out-Null
+& $script:Netsh advfirewall firewall add rule "name=$($script:OnvifFirewallRule)" dir=in action=allow protocol=TCP localport=8000 profile=any | Out-Host
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Could not add the firewall rule. Run this in an Administrator prompt:"
+    Write-Host "  $($script:OnvifFirewallCommand)"
+}
+else {
+    Write-Host "Firewall rule added. Command:"
+    Write-Host "  $($script:OnvifFirewallCommand)"
 }
 
 Write-Host "Starting $script:ServiceName..."

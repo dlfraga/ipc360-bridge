@@ -39,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File .\windows\install.ps1 -ResetAccount
 
 `-ResetEmail`, `-ResetDevice`, and `-ResetPassword` still change that one field inside `windows\ipc360.ini`. If `windows\ipc360.ini` is missing and the older `windows\ipc360-email.txt`, `windows\ipc360-device.txt`, and `windows\ipc360-password.txt` files are all present, the installer copies them into `windows\ipc360.ini` and deletes the text files.
 
-The installer downloads MediaMTX, ffmpeg, and NSSM, then registers the service `IPC360Bridge`. The service starts at boot, after the network is up, and restarts if the bridge stops. One process publishes `lens0`, `lens1`, and `lens2` together. It also opens inbound TCP 8554. The RTSP URLs have no username or password, so other machines on the LAN can open them.
+The installer downloads MediaMTX, ffmpeg, and NSSM, then registers the service `IPC360Bridge`. The service starts at boot, after the network is up, and restarts if the bridge stops. One process publishes `lens0`, `lens1`, and `lens2` together. It also allows inbound TCP 8554 and TCP 8000 through the firewall. The RTSP URLs have no username or password, so other machines on the LAN can open them.
 
 Logs are in `windows\logs\`:
 
@@ -51,7 +51,7 @@ Logs are in `windows\logs\`:
 | `mediamtx.log` | RTSP server |
 | `service-stderr.log` | the service process, captured by NSSM |
 
-Remove the service and the firewall rule. Binaries, logs, and the account file stay:
+Remove the service and the firewall rules. Binaries, logs, and the account file stay:
 
 ```text
 powershell -ExecutionPolicy Bypass -File .\windows\uninstall.ps1

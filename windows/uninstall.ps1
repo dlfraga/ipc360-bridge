@@ -8,8 +8,8 @@
 
     powershell -ExecutionPolicy Bypass -File .\windows\uninstall.ps1
 
-  Stops and deletes the service and removes the inbound TCP 8554 firewall
-  rule. Leaves windows\bin, windows\logs, and the account file
+  Stops and deletes the service and removes the inbound TCP 8554 and
+  TCP 8000 firewall rules. Leaves windows\bin, windows\logs, and the account file
   (windows\ipc360.ini) in place. Leftover windows\ipc360-email.txt,
   windows\ipc360-device.txt, and windows\ipc360-password.txt files are
   also left in place.
@@ -26,6 +26,7 @@ $ErrorActionPreference = "Stop"
 
 $ServiceName = "IPC360Bridge"
 $FirewallRule = "IPC360Bridge RTSP"
+$OnvifFirewallRule = "IPC360Bridge ONVIF"
 $WinDir = $PSScriptRoot
 $Bin = Join-Path $WinDir "bin"
 $Logs = Join-Path $WinDir "logs"
@@ -95,6 +96,14 @@ if ($LASTEXITCODE -eq 0) {
 }
 else {
     Write-Host "Firewall rule `"$FirewallRule`" was not present."
+}
+
+& $Netsh advfirewall firewall delete rule "name=$OnvifFirewallRule" | Out-Host
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "Removed firewall rule `"$OnvifFirewallRule`"."
+}
+else {
+    Write-Host "Firewall rule `"$OnvifFirewallRule`" was not present."
 }
 
 $kept = @($Bin, $Logs, $AccountFile, $EmailFile, $DeviceFile, $PasswordFile)
