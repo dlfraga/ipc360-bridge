@@ -1,8 +1,8 @@
-# IPC360 Home camera to Blue Iris
+# IPC360 Home RTSP bridge
 
 ![IPC360 Home camera](evidences/Camera-ProductImage.png)
 
-This bridge logs into an IPC360 Home / Puwell camera and republishes its three H.264 lenses as RTSP. The camera model is `00000PA40B5C0A-GMY_061011`. ONVIF pan applies to the center lens only.
+This project was motivated by the need to add this camera to a Blue Iris installation. The bridge logs into an IPC360 Home / Puwell camera and republishes its three H.264 lenses as RTSP. The camera model is `00000PA40B5C0A-GMY_061011`. ONVIF pan applies to the center lens only.
 
 The camera connection is described in [PROTOCOL.md](PROTOCOL.md).
 
@@ -23,9 +23,9 @@ Left (`lens2`):
 
 ![Left lens](evidences/lens2_left_02.jpg)
 
-## Install on the Blue Iris PC
+## Install on Windows
 
-On the Windows PC that runs Blue Iris, open PowerShell as Administrator, go to this folder, and run:
+On the Windows PC, open PowerShell as Administrator, go to this folder, and run:
 
 ```text
 powershell -ExecutionPolicy Bypass -File .\windows\install.ps1
@@ -65,9 +65,9 @@ Remove the service, the downloaded programs, the logs, and the account file:
 powershell -ExecutionPolicy Bypass -File .\windows\uninstall.ps1 -Purge
 ```
 
-## Blue Iris
+## RTSP
 
-Add three cameras. Make and model are Generic / RTSP H.264, transport is TCP, and the stream is the main stream. Leave the username and password blank.
+Use these three URLs. The client should use RTP over RTSP (TCP). The URLs have no username or password.
 
 ```text
 rtsp://127.0.0.1:8554/lens0
@@ -75,11 +75,11 @@ rtsp://127.0.0.1:8554/lens1
 rtsp://127.0.0.1:8554/lens2
 ```
 
-`lens0` is center, `lens1` is right, and `lens2` is left. From another PC, use the Blue Iris PC's LAN address in place of `127.0.0.1`. The installer prints that address when it finishes.
+`lens0` is center, `lens1` is right, and `lens2` is left. From another PC, use the Windows PC's LAN address in place of `127.0.0.1`. The installer prints that address when it finishes.
 
-Pan is ONVIF, and it moves only the center lens. On that camera set the protocol to ONVIF, host `127.0.0.1`, port `8000`, profile `lens0`, with no user and no password. Leave PTZ off for the right and left cameras.
+Pan is ONVIF, and it moves only the center lens. For that lens the ONVIF host is `127.0.0.1`, the port is `8000`, and the profile is `lens0`, with no user and no password.
 
-Type the host and port. `GetStreamUri` returns the three RTSP URLs.
+`GetStreamUri` returns the three RTSP URLs.
 
 ## Linux
 
